@@ -14,12 +14,12 @@ CREATE TABLE linkspan.capability_grants (
     CONSTRAINT capability_grants_grantee_membership_fk
         FOREIGN KEY (workspace_id, grantee_principal_id)
         REFERENCES linkspan.workspace_memberships (workspace_id, principal_id) ON DELETE CASCADE,
-    CONSTRAINT capability_grants_grantor_membership_fk
-        FOREIGN KEY (workspace_id, grantor_principal_id)
-        REFERENCES linkspan.workspace_memberships (workspace_id, principal_id) ON DELETE RESTRICT,
-    CONSTRAINT capability_grants_revoker_membership_fk
-        FOREIGN KEY (workspace_id, revoked_by_principal_id)
-        REFERENCES linkspan.workspace_memberships (workspace_id, principal_id) ON DELETE RESTRICT,
+    CONSTRAINT capability_grants_grantor_principal_fk
+        FOREIGN KEY (grantor_principal_id)
+        REFERENCES linkspan.principals (id) ON DELETE RESTRICT,
+    CONSTRAINT capability_grants_revoker_principal_fk
+        FOREIGN KEY (revoked_by_principal_id)
+        REFERENCES linkspan.principals (id) ON DELETE RESTRICT,
     CONSTRAINT capability_grants_revocation_pair_check
         CHECK ((revoked_at IS NULL) = (revoked_by_principal_id IS NULL))
 );
@@ -33,4 +33,5 @@ CREATE INDEX capability_grants_lookup_idx
     WHERE revoked_at IS NULL;
 
 -- +goose Down
+
 DROP TABLE linkspan.capability_grants;

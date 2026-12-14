@@ -47,6 +47,7 @@ func TestCapabilityGrantLifecycleAndDenyByDefault(t *testing.T) {
 	}
 	owner := createPrincipal("authorization-owner")
 	member := createPrincipal("authorization-member")
+	grantor := createPrincipal("authorization-grantor")
 	outsider := createPrincipal("authorization-outsider")
 	workspace, err := tenancyRepo.CreateWorkspace(ctx, tenancy.CreateWorkspaceParams{Kind: tenancy.WorkspaceProject, Name: "authorization-workspace", OwnerPrincipalID: owner.ID, CreatedByPrincipalID: owner.ID})
 	if err != nil {
@@ -55,6 +56,9 @@ func TestCapabilityGrantLifecycleAndDenyByDefault(t *testing.T) {
 	workspaceID = workspace.ID
 	if _, err := tenancyRepo.AddMember(ctx, workspace.ID, member.ID, owner.ID); err != nil {
 		t.Fatalf("add member: %v", err)
+	}
+	if _, err := tenancyRepo.AddMember(ctx, workspace.ID, grantor.ID, owner.ID); err != nil {
+		t.Fatalf("add grantor member: %v", err)
 	}
 	resourceID := "repo:org/project"
 	decision, err := repository.Authorize(ctx, workspace.ID, member.ID, "repository", &resourceID, "repository.read")
@@ -93,6 +97,20 @@ func TestCapabilityGrantLifecycleAndDenyByDefault(t *testing.T) {
 	}
 	if _, err := repository.GrantCapability(ctx, GrantParams{WorkspaceID: workspace.ID, GranteePrincipalID: outsider.ID, GrantorPrincipalID: owner.ID, ResourceType: "repository", Capability: "repository.read"}); !errors.Is(err, ErrNotWorkspaceMember) {
 		t.Fatalf("grant to outsider error = %v", err)
+	}
+
+	grantorCreatedGrant, err := repository.GrantCapability(ctx, GrantParams{
+		WorkspaceID: workspace.ID, GranteePrincipalID: member.ID, GrantorPrincipalID: grantor.ID,
+		ResourceType: "repository", Capability: "repository.delete",
+	})
+	if err != nil {
+		t.Fatalf("create grant by removable member: %v", err)
+	}
+	if err := tenancyRepo.RemoveMember(ctx, workspace.ID, grantor.ID); err != nil {
+		t.Fatalf("remove grantor membership while retaining grant history: %v", err)
+	}
+	if err := repository.RevokeCapability(ctx, workspace.ID, grantorCreatedGrant.ID, owner.ID); err != nil {
+		t.Fatalf("revoke grant after grantor membership removal: %v", err)
 	}
 
 	workspaceGrant, err := repository.GrantCapability(ctx, GrantParams{
