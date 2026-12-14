@@ -18,6 +18,8 @@ var (
 	ErrWorkspaceNotFound        = errors.New("workspace not found")
 	ErrInvalidPrincipalStatus   = errors.New("invalid principal status")
 	ErrInvalidWorkspaceStatus   = errors.New("invalid workspace status")
+	ErrPrincipalInactive        = errors.New("principal is not active")
+	ErrWorkspaceInactive        = errors.New("workspace is not active")
 )
 
 type PrincipalType string
@@ -209,8 +211,38 @@ func (r *Repository) GetWorkspace(ctx context.Context, id string) (Workspace, er
 }
 
 func (r *Repository) AddMember(ctx context.Context, workspaceID, principalID, addedByPrincipalID string) (Membership, error) {
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return Membership{}, fmt.Errorf("begin membership addition: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var status WorkspaceStatus
+	if err := tx.QueryRow(ctx, `
+		SELECT workspace_status
+		FROM linkspan.workspaces
+		WHERE id = $1
+		FOR SHARE
+	`, workspaceID).Scan(&status); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Membership{}, ErrWorkspaceNotFound
+		}
+		return Membership{}, fmt.Errorf("get workspace status: %w", err)
+	}
+	if status != WorkspaceActive {
+		return Membership{}, ErrWorkspaceInactive
+	}
+	if err := requireActivePrincipal(ctx, tx, principalID); err != nil {
+		return Membership{}, fmt.Errorf("validate member principal: %w", err)
+	}
+	if addedByPrincipalID != principalID {
+		if err := requireActivePrincipal(ctx, tx, addedByPrincipalID); err != nil {
+			return Membership{}, fmt.Errorf("validate adding principal: %w", err)
+		}
+	}
+
 	var membership Membership
-	if err := r.pool.QueryRow(ctx, `
+	if err := tx.QueryRow(ctx, `
 		INSERT INTO linkspan.workspace_memberships (
 			workspace_id, principal_id, added_by_principal_id
 		)
@@ -223,6 +255,9 @@ func (r *Repository) AddMember(ctx context.Context, workspaceID, principalID, ad
 		&membership.CreatedAt,
 	); err != nil {
 		return Membership{}, fmt.Errorf("add workspace member: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Membership{}, fmt.Errorf("commit membership addition: %w", err)
 	}
 	return membership, nil
 }
@@ -355,4 +390,27 @@ func (r *Repository) SetWorkspaceStatus(ctx context.Context, workspaceID string,
 		return Workspace{}, fmt.Errorf("set workspace status: %w", err)
 	}
 	return workspace, nil
+}
+
+type principalStatusQuerier interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+func requireActivePrincipal(ctx context.Context, q principalStatusQuerier, principalID string) error {
+	var status PrincipalStatus
+	if err := q.QueryRow(ctx, `
+		SELECT principal_status
+		FROM linkspan.principals
+		WHERE id = $1
+		FOR SHARE
+	`, principalID).Scan(&status); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrPrincipalNotFound
+		}
+		return fmt.Errorf("read principal status: %w", err)
+	}
+	if status != PrincipalActive {
+		return ErrPrincipalInactive
+	}
+	return nil
 }

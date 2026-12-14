@@ -130,6 +130,15 @@ func TestRepositoryWorkspaceLifecycle(t *testing.T) {
 	if _, err := repository.SetPrincipalStatus(ctx, "00000000-0000-0000-0000-000000000000", PrincipalActive); !errors.Is(err, ErrPrincipalNotFound) {
 		t.Fatalf("missing principal error = %v, want %v", err, ErrPrincipalNotFound)
 	}
+	if _, err := repository.CreateWorkspace(ctx, CreateWorkspaceParams{
+		Kind: WorkspaceProject, Name: "inactive-owner-project",
+		OwnerPrincipalID: member.ID, CreatedByPrincipalID: member.ID,
+	}); !errors.Is(err, ErrPrincipalInactive) {
+		t.Fatalf("create workspace with suspended principal error = %v, want %v", err, ErrPrincipalInactive)
+	}
+	if _, err := repository.AddMember(ctx, workspace.ID, member.ID, owner.ID); !errors.Is(err, ErrPrincipalInactive) {
+		t.Fatalf("add suspended principal error = %v, want %v", err, ErrPrincipalInactive)
+	}
 	if updated, err := repository.SetWorkspaceStatus(ctx, workspace.ID, WorkspaceArchived); err != nil {
 		t.Fatalf("archive workspace: %v", err)
 	} else if updated.Status != WorkspaceArchived {
