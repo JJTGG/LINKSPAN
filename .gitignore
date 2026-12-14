@@ -1,0 +1,19 @@
+# Build outputs
+/bin/
+/dist/
+/coverage/
+/tmp/
+
+# Go
+*.test
+*.out
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
