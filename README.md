@@ -24,6 +24,7 @@ LINKSPAN is in its initial implementation-bootstrap phase. Product direction and
 - `internal/config`: process configuration.
 - `internal/database`: PostgreSQL connection pool.
 - `internal/httpserver`: HTTP transport, liveness, and readiness endpoints.
+- `migrations/postgres`: versioned PostgreSQL schema migrations managed by Goose.
 
 ## Local development
 
@@ -36,9 +37,16 @@ cp .env.example .env
 # Edit .env and replace the local development password in both PostgreSQL and DATABASE_URL settings.
 make db-up
 make db-status
+make migrate-validate
+make migrate-up
+make migrate-status
 make test
 make run
 ```
+
+Goose is pinned to `v3.30.2` in the Makefile and is invoked through `go run`; it does not become an application runtime dependency. The SQL migrations are versioned and kept in the repository. CI validates the migration files and applies them to its disposable PostgreSQL database.
+
+Migrations are an explicit deployment operation. The API does not attempt to mutate the database schema during startup, avoiding migration races between replicas. Run migrations once as a deployment step before starting or upgrading application instances. `make migrate-down` reverses one migration and should be used only in controlled development or recovery procedures after reviewing the migration and its data impact. Do not treat schema rollback as a substitute for backups.
 
 The API requires `LINKSPAN_DATABASE_URL` and verifies PostgreSQL connectivity before it starts. The default local URL in `.env.example` is loopback-only and disables TLS for local development; use appropriate TLS and credential management in deployed environments.
 
