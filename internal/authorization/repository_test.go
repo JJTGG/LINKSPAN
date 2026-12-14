@@ -30,10 +30,10 @@ func TestCapabilityGrantLifecycleAndDenyByDefault(t *testing.T) {
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cleanupCancel()
 		if workspaceID != "" {
-			_, _ = pool.Exec(cleanupCtx, \`DELETE FROM linkspan.workspaces WHERE id = $1\`, workspaceID)
+			_, _ = pool.Exec(cleanupCtx, `DELETE FROM linkspan.workspaces WHERE id = $1`, workspaceID)
 		}
 		for _, id := range principalIDs {
-			_, _ = pool.Exec(cleanupCtx, \`DELETE FROM linkspan.principals WHERE id = $1\`, id)
+			_, _ = pool.Exec(cleanupCtx, `DELETE FROM linkspan.principals WHERE id = $1`, id)
 		}
 	})
 	createPrincipal := func(name string) tenancy.Principal {

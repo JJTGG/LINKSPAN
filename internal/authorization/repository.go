@@ -82,7 +82,7 @@ func (r *Repository) GrantCapability(ctx context.Context, params GrantParams) (G
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	var workspaceStatus string
-	if err := tx.QueryRow(ctx, \`SELECT workspace_status FROM linkspan.workspaces WHERE id = $1 FOR SHARE\`, params.WorkspaceID).Scan(&workspaceStatus); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT workspace_status FROM linkspan.workspaces WHERE id = $1 FOR SHARE`, params.WorkspaceID).Scan(&workspaceStatus); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Grant{}, ErrWorkspaceNotFound
 		}
@@ -93,7 +93,7 @@ func (r *Repository) GrantCapability(ctx context.Context, params GrantParams) (G
 	}
 	for _, principalID := range uniquePrincipalIDs(params.GranteePrincipalID, params.GrantorPrincipalID) {
 		var status string
-		if err := tx.QueryRow(ctx, \`SELECT principal_status FROM linkspan.principals WHERE id = $1 FOR SHARE\`, principalID).Scan(&status); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT principal_status FROM linkspan.principals WHERE id = $1 FOR SHARE`, principalID).Scan(&status); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return Grant{}, ErrPrincipalNotFound
 			}
@@ -103,7 +103,7 @@ func (r *Repository) GrantCapability(ctx context.Context, params GrantParams) (G
 			return Grant{}, ErrPrincipalInactive
 		}
 		var member bool
-		if err := tx.QueryRow(ctx, \`SELECT EXISTS (SELECT 1 FROM linkspan.workspace_memberships WHERE workspace_id = $1 AND principal_id = $2)\`, params.WorkspaceID, principalID).Scan(&member); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM linkspan.workspace_memberships WHERE workspace_id = $1 AND principal_id = $2)`, params.WorkspaceID, principalID).Scan(&member); err != nil {
 			return Grant{}, fmt.Errorf("check grant membership: %w", err)
 		}
 		if !member {
@@ -111,11 +111,11 @@ func (r *Repository) GrantCapability(ctx context.Context, params GrantParams) (G
 		}
 	}
 	var grant Grant
-	err = tx.QueryRow(ctx, \`
+	err = tx.QueryRow(ctx, `
         INSERT INTO linkspan.capability_grants (id, workspace_id, grantee_principal_id, grantor_principal_id, resource_type, resource_id, capability)
         VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)
         RETURNING id, workspace_id, grantee_principal_id, grantor_principal_id, resource_type, resource_id, capability, created_at, revoked_at, revoked_by_principal_id
-    \`, params.WorkspaceID, params.GranteePrincipalID, params.GrantorPrincipalID, params.ResourceType, params.ResourceID, params.Capability).Scan(
+    `, params.WorkspaceID, params.GranteePrincipalID, params.GrantorPrincipalID, params.ResourceType, params.ResourceID, params.Capability).Scan(
 		&grant.ID, &grant.WorkspaceID, &grant.GranteePrincipalID, &grant.GrantorPrincipalID, &grant.ResourceType, &grant.ResourceID, &grant.Capability, &grant.CreatedAt, &grant.RevokedAt, &grant.RevokedByPrincipalID,
 	)
 	if err != nil {
@@ -142,14 +142,14 @@ func (r *Repository) RevokeCapability(ctx context.Context, workspaceID, grantID,
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	var existingWorkspaceID string
-	if err := tx.QueryRow(ctx, \`SELECT id FROM linkspan.workspaces WHERE id = $1 FOR SHARE\`, workspaceID).Scan(&existingWorkspaceID); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT id FROM linkspan.workspaces WHERE id = $1 FOR SHARE`, workspaceID).Scan(&existingWorkspaceID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrWorkspaceNotFound
 		}
 		return fmt.Errorf("read revocation workspace: %w", err)
 	}
 	var principalStatus string
-	if err := tx.QueryRow(ctx, \`SELECT principal_status FROM linkspan.principals WHERE id = $1 FOR SHARE\`, revokedByPrincipalID).Scan(&principalStatus); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT principal_status FROM linkspan.principals WHERE id = $1 FOR SHARE`, revokedByPrincipalID).Scan(&principalStatus); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrPrincipalNotFound
 		}
@@ -159,13 +159,13 @@ func (r *Repository) RevokeCapability(ctx context.Context, workspaceID, grantID,
 		return ErrPrincipalInactive
 	}
 	var member bool
-	if err := tx.QueryRow(ctx, \`SELECT EXISTS (SELECT 1 FROM linkspan.workspace_memberships WHERE workspace_id = $1 AND principal_id = $2)\`, workspaceID, revokedByPrincipalID).Scan(&member); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM linkspan.workspace_memberships WHERE workspace_id = $1 AND principal_id = $2)`, workspaceID, revokedByPrincipalID).Scan(&member); err != nil {
 		return fmt.Errorf("check revoker membership: %w", err)
 	}
 	if !member {
 		return ErrNotWorkspaceMember
 	}
-	result, err := tx.Exec(ctx, \`UPDATE linkspan.capability_grants SET revoked_at = now(), revoked_by_principal_id = $3 WHERE workspace_id = $1 AND id = $2 AND revoked_at IS NULL\`, workspaceID, grantID, revokedByPrincipalID)
+	result, err := tx.Exec(ctx, `UPDATE linkspan.capability_grants SET revoked_at = now(), revoked_by_principal_id = $3 WHERE workspace_id = $1 AND id = $2 AND revoked_at IS NULL`, workspaceID, grantID, revokedByPrincipalID)
 	if err != nil {
 		return fmt.Errorf("revoke capability grant: %w", err)
 	}
@@ -193,14 +193,14 @@ func (r *Repository) Authorize(ctx context.Context, workspaceID, principalID, re
 	}
 	var principalStatus, workspaceStatus string
 	var member, granted bool
-	err := r.pool.QueryRow(ctx, \`
+	err := r.pool.QueryRow(ctx, `
         SELECT p.principal_status, w.workspace_status,
           EXISTS (SELECT 1 FROM linkspan.workspace_memberships m WHERE m.workspace_id = w.id AND m.principal_id = p.id),
           EXISTS (SELECT 1 FROM linkspan.capability_grants g WHERE g.workspace_id = w.id AND g.grantee_principal_id = p.id
             AND g.resource_type = $3 AND (g.resource_id IS NULL OR g.resource_id IS NOT DISTINCT FROM $4)
             AND g.capability = $5 AND g.revoked_at IS NULL)
         FROM linkspan.principals p CROSS JOIN linkspan.workspaces w WHERE p.id = $1 AND w.id = $2
-    \`, principalID, workspaceID, resourceType, resourceID, capability).Scan(&principalStatus, &workspaceStatus, &member, &granted)
+    `, principalID, workspaceID, resourceType, resourceID, capability).Scan(&principalStatus, &workspaceStatus, &member, &granted)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Decision{Reason: ReasonNoGrant}, nil
