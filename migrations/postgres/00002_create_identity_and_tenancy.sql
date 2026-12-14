@@ -53,6 +53,9 @@ CREATE INDEX workspace_memberships_principal_idx
 
 -- +goose Down
 
+ALTER TABLE linkspan.workspaces
+    DROP CONSTRAINT workspaces_owner_membership_fk;
+
 DROP TABLE linkspan.workspace_memberships;
 DROP TABLE linkspan.workspaces;
 DROP TABLE linkspan.principals;
