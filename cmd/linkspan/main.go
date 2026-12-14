@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/JJTGG/LINKSPAN/internal/config"
+	"github.com/JJTGG/LINKSPAN/internal/database"
 	"github.com/JJTGG/LINKSPAN/internal/httpserver"
 )
 
@@ -22,9 +23,18 @@ func main() {
 		os.Exit(1)
 	}
 
+	startupCtx, startupCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	dbPool, err := database.Open(startupCtx, cfg.DatabaseURL)
+	startupCancel()
+	if err != nil {
+		logger.Error("connect to database", "error", err)
+		os.Exit(1)
+	}
+	defer dbPool.Close()
+
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpserver.NewHandler(),
+		Handler:           httpserver.NewHandler(dbPool),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

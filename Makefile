@@ -1,7 +1,8 @@
 .PHONY: run test test-race vet fmt-check check db-up db-down db-logs db-status compose-check
 
 run:
-	go run ./cmd/linkspan
+	@test -f .env || (echo "Copy .env.example to .env and configure LINKSPAN_DATABASE_URL first."; exit 1)
+	@set -a; . ./.env; set +a; go run ./cmd/linkspan
 
 test:
 	go test ./...

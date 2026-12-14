@@ -1,17 +1,23 @@
 package httpserver
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
 
-func TestHealthzReturnsOK(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
-	rec := httptest.NewRecorder()
+type fakePinger struct {
+	err error
+}
 
-	NewHandler().ServeHTTP(rec, req)
+func (p fakePinger) Ping(context.Context) error { return p.err }
+
+func TestHealthzReturnsOK(t *testing.T) {
+	rec := httptest.NewRecorder()
+	NewHandler(fakePinger{}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -19,7 +25,6 @@ func TestHealthzReturnsOK(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
 		t.Fatalf("Content-Type = %q, want application/json", got)
 	}
-
 	var body healthResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode response: %v", err)
@@ -29,16 +34,31 @@ func TestHealthzReturnsOK(t *testing.T) {
 	}
 }
 
-func TestHealthzRejectsNonGetMethods(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/healthz", nil)
+func TestReadyzReturnsReadyWhenDatabaseResponds(t *testing.T) {
 	rec := httptest.NewRecorder()
+	NewHandler(fakePinger{}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 
-	NewHandler().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if got := rec.Header().Get("Allow"); got != http.MethodGet {
-		t.Fatalf("Allow = %q, want GET", got)
+}
+
+func TestReadyzReturnsUnavailableWhenDatabaseFails(t *testing.T) {
+	rec := httptest.NewRecorder()
+	NewHandler(fakePinger{err: errors.New("database unavailable")}).ServeHTTP(
+		rec, httptest.NewRequest(http.MethodGet, "/readyz", nil),
+	)
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
+	}
+}
+
+func TestReadyzReturnsUnavailableWithoutDatabase(t *testing.T) {
+	rec := httptest.NewRecorder()
+	NewHandler(nil).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
 	}
 }

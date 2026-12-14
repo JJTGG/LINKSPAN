@@ -20,40 +20,36 @@ LINKSPAN is in its initial implementation-bootstrap phase. Product direction and
 
 ## Repository layout
 
-- `cmd/linkspan`: application entry point.
+- `cmd/linkspan`: API application entry point.
 - `internal/config`: process configuration.
-- `internal/httpserver`: HTTP transport and health endpoints.
-- `docs/architecture`: architecture decision records.
+- `internal/database`: PostgreSQL connection pool.
+- `internal/httpserver`: HTTP transport, liveness, and readiness endpoints.
 
 ## Local development
 
 Requirements: Go 1.27 or newer, Docker Engine, and the Docker Compose plugin.
 
-Start the Go service:
+Create and configure the local environment file, then start PostgreSQL and the API:
 
 ```sh
+cp .env.example .env
+# Edit .env and replace the local development password in both PostgreSQL and DATABASE_URL settings.
+make db-up
+make db-status
 make test
 make run
 ```
 
-The initial service listens on `:8080` by default. Configure it with `LINKSPAN_HTTP_ADDR`.
-
-### PostgreSQL
-
-Create a local environment file and start PostgreSQL:
-
-```sh
-cp .env.example .env
-# Edit .env and replace the local development password.
-make db-up
-make db-status
-```
+The API requires `LINKSPAN_DATABASE_URL` and verifies PostgreSQL connectivity before it starts. The default local URL in `.env.example` is loopback-only and disables TLS for local development; use appropriate TLS and credential management in deployed environments.
 
 PostgreSQL is exposed only on the loopback interface by default. The named Docker volume persists data across container restarts. To stop the database without deleting its data, run `make db-down`.
 
-The credentials in `.env.example` are for local development only. Do not use them in production. The application does not yet connect to PostgreSQL; database configuration, migrations, and integration tests are subsequent implementation steps.
+The credentials in `.env.example` are for local development only. Never reuse them in production.
 
-- Liveness: `GET /healthz`
+- `GET /healthz`: process liveness; does not depend on PostgreSQL.
+- `GET /readyz`: readiness; returns success only when PostgreSQL responds to a ping.
+
+CI runs unit tests and a PostgreSQL-backed connection/query test against PostgreSQL 18.
 
 ## Documentation
 
