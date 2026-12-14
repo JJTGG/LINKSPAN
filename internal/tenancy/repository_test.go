@@ -118,4 +118,28 @@ func TestRepositoryWorkspaceLifecycle(t *testing.T) {
 	if len(members) != 1 || members[0].PrincipalID != owner.ID {
 		t.Fatalf("remaining memberships = %#v, want owner only", members)
 	}
+
+	if updated, err := repository.SetPrincipalStatus(ctx, member.ID, PrincipalSuspended); err != nil {
+		t.Fatalf("suspend principal: %v", err)
+	} else if updated.Status != PrincipalSuspended {
+		t.Fatalf("principal status = %q, want suspended", updated.Status)
+	}
+	if _, err := repository.SetPrincipalStatus(ctx, member.ID, PrincipalStatus("unknown")); !errors.Is(err, ErrInvalidPrincipalStatus) {
+		t.Fatalf("invalid principal status error = %v, want %v", err, ErrInvalidPrincipalStatus)
+	}
+	if _, err := repository.SetPrincipalStatus(ctx, "00000000-0000-0000-0000-000000000000", PrincipalActive); !errors.Is(err, ErrPrincipalNotFound) {
+		t.Fatalf("missing principal error = %v, want %v", err, ErrPrincipalNotFound)
+	}
+	if updated, err := repository.SetWorkspaceStatus(ctx, workspace.ID, WorkspaceArchived); err != nil {
+		t.Fatalf("archive workspace: %v", err)
+	} else if updated.Status != WorkspaceArchived {
+		t.Fatalf("workspace status = %q, want archived", updated.Status)
+	}
+	if _, err := repository.SetWorkspaceStatus(ctx, workspace.ID, WorkspaceStatus("unknown")); !errors.Is(err, ErrInvalidWorkspaceStatus) {
+		t.Fatalf("invalid workspace status error = %v, want %v", err, ErrInvalidWorkspaceStatus)
+	}
+	if _, err := repository.SetWorkspaceStatus(ctx, "00000000-0000-0000-0000-000000000000", WorkspaceActive); !errors.Is(err, ErrWorkspaceNotFound) {
+		t.Fatalf("missing workspace error = %v, want %v", err, ErrWorkspaceNotFound)
+	}
+
 }

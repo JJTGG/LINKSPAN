@@ -14,6 +14,10 @@ import (
 var (
 	ErrOwnerMembershipProtected = errors.New("workspace owner membership cannot be removed")
 	ErrMembershipNotFound       = errors.New("workspace membership not found")
+	ErrPrincipalNotFound        = errors.New("principal not found")
+	ErrWorkspaceNotFound        = errors.New("workspace not found")
+	ErrInvalidPrincipalStatus   = errors.New("invalid principal status")
+	ErrInvalidWorkspaceStatus   = errors.New("invalid workspace status")
 )
 
 type PrincipalType string
@@ -288,4 +292,67 @@ func (r *Repository) ListMembers(ctx context.Context, workspaceID string) ([]Mem
 		return nil, fmt.Errorf("iterate workspace memberships: %w", err)
 	}
 	return memberships, nil
+}
+
+func (r *Repository) SetPrincipalStatus(ctx context.Context, principalID string, status PrincipalStatus) (Principal, error) {
+	switch status {
+	case PrincipalActive, PrincipalSuspended, PrincipalDeleted:
+	default:
+		return Principal{}, ErrInvalidPrincipalStatus
+	}
+
+	var principal Principal
+	if err := r.pool.QueryRow(ctx, `
+		UPDATE linkspan.principals
+		SET principal_status = $2, updated_at = now()
+		WHERE id = $1
+		RETURNING id, principal_type, principal_status, display_name, created_at, updated_at
+	`, principalID, status).Scan(
+		&principal.ID,
+		&principal.Type,
+		&principal.Status,
+		&principal.DisplayName,
+		&principal.CreatedAt,
+		&principal.UpdatedAt,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Principal{}, ErrPrincipalNotFound
+		}
+		return Principal{}, fmt.Errorf("set principal status: %w", err)
+	}
+	return principal, nil
+}
+
+// SetWorkspaceStatus persists workspace lifecycle state. Authorization and
+// allowed transition policy are enforced by the calling service, not this repository.
+func (r *Repository) SetWorkspaceStatus(ctx context.Context, workspaceID string, status WorkspaceStatus) (Workspace, error) {
+	switch status {
+	case WorkspaceActive, WorkspaceSuspended, WorkspaceArchived:
+	default:
+		return Workspace{}, ErrInvalidWorkspaceStatus
+	}
+
+	var workspace Workspace
+	if err := r.pool.QueryRow(ctx, `
+		UPDATE linkspan.workspaces
+		SET workspace_status = $2, updated_at = now()
+		WHERE id = $1
+		RETURNING id, workspace_kind, workspace_status, name, owner_principal_id,
+		          created_by_principal_id, created_at, updated_at
+	`, workspaceID, status).Scan(
+		&workspace.ID,
+		&workspace.Kind,
+		&workspace.Status,
+		&workspace.Name,
+		&workspace.OwnerPrincipalID,
+		&workspace.CreatedByPrincipalID,
+		&workspace.CreatedAt,
+		&workspace.UpdatedAt,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Workspace{}, ErrWorkspaceNotFound
+		}
+		return Workspace{}, fmt.Errorf("set workspace status: %w", err)
+	}
+	return workspace, nil
 }
