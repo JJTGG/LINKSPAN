@@ -22,8 +22,9 @@ LINKSPAN is in its initial implementation-bootstrap phase. Product direction and
 
 - `cmd/linkspan`: API application entry point.
 - `internal/config`: process configuration.
-- `internal/database`: PostgreSQL connection pool and tenancy-schema integration tests.
+- `internal/database`: PostgreSQL connection pool.
 - `internal/httpserver`: HTTP transport, liveness, and readiness endpoints.
+- `internal/tenancy`: principal, workspace, and membership persistence operations.
 - `migrations/postgres`: versioned PostgreSQL schema migrations managed by Goose.
 
 ## Local development
@@ -48,7 +49,9 @@ Goose is pinned to `v3.30.2` in the Makefile and is invoked through `go run`; it
 
 Migrations are an explicit deployment operation. The API does not attempt to mutate the database schema during startup, avoiding migration races between replicas. Run migrations once as a deployment step before starting or upgrading application instances. `make migrate-down` reverses one migration and should be used only in controlled development or recovery procedures after reviewing the migration and its data impact. Do not treat schema rollback as a substitute for backups.
 
-The first schema migrations establish the LINKSPAN-owned PostgreSQL namespace, typed principals, workspaces, and workspace memberships. A workspace owner must also be a member; the database enforces this relationship at transaction commit. Membership is not an authorization grant: capability permissions and execution-time authorization remain separate concerns.\n\nThe API requires `LINKSPAN_DATABASE_URL` and verifies PostgreSQL connectivity before it starts. The default local URL in `.env.example` is loopback-only and disables TLS for local development; use appropriate TLS and credential management in deployed environments.
+The first schema migrations establish the LINKSPAN-owned PostgreSQL namespace, typed principals, workspaces, and workspace memberships. A workspace owner must also be a member; the database enforces this relationship at transaction commit. Membership is not an authorization grant: capability permissions and execution-time authorization remain separate concerns.
+
+The API requires `LINKSPAN_DATABASE_URL` and verifies PostgreSQL connectivity before it starts. The default local URL in `.env.example` is loopback-only and disables TLS for local development; use appropriate TLS and credential management in deployed environments.
 
 PostgreSQL is exposed only on the loopback interface by default. The named Docker volume persists data across container restarts. To stop the database without deleting its data, run `make db-down`.
 
@@ -57,7 +60,7 @@ The credentials in `.env.example` are for local development only. Never reuse th
 - `GET /healthz`: process liveness; does not depend on PostgreSQL.
 - `GET /readyz`: readiness; returns success only when PostgreSQL responds to a ping.
 
-CI runs unit tests and a PostgreSQL-backed connection/query test against PostgreSQL 18.
+CI runs unit tests and PostgreSQL-backed integration tests against PostgreSQL 18.
 
 ## Documentation
 

@@ -36,8 +36,8 @@ const (
 type WorkspaceKind string
 
 const (
-	WorkspacePersonal      WorkspaceKind = "personal"
-	WorkspaceProject       WorkspaceKind = "project"
+	WorkspacePersonal     WorkspaceKind = "personal"
+	WorkspaceProject      WorkspaceKind = "project"
 	WorkspaceOrganization WorkspaceKind = "organization"
 )
 
@@ -59,14 +59,14 @@ type Principal struct {
 }
 
 type Workspace struct {
-	ID                    string
-	Kind                  WorkspaceKind
-	Status                WorkspaceStatus
-	Name                  string
-	OwnerPrincipalID      string
-	CreatedByPrincipalID  string
-	CreatedAt             time.Time
-	UpdatedAt             time.Time
+	ID                   string
+	Kind                 WorkspaceKind
+	Status               WorkspaceStatus
+	Name                 string
+	OwnerPrincipalID     string
+	CreatedByPrincipalID string
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
 }
 
 type Membership struct {
