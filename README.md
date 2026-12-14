@@ -27,7 +27,9 @@ LINKSPAN is in its initial implementation-bootstrap phase. Product direction and
 
 ## Local development
 
-Requirements: Go 1.27 or newer.
+Requirements: Go 1.27 or newer, Docker Engine, and the Docker Compose plugin.
+
+Start the Go service:
 
 ```sh
 make test
@@ -35,6 +37,21 @@ make run
 ```
 
 The initial service listens on `:8080` by default. Configure it with `LINKSPAN_HTTP_ADDR`.
+
+### PostgreSQL
+
+Create a local environment file and start PostgreSQL:
+
+```sh
+cp .env.example .env
+# Edit .env and replace the local development password.
+make db-up
+make db-status
+```
+
+PostgreSQL is exposed only on the loopback interface by default. The named Docker volume persists data across container restarts. To stop the database without deleting its data, run `make db-down`.
+
+The credentials in `.env.example` are for local development only. Do not use them in production. The application does not yet connect to PostgreSQL; database configuration, migrations, and integration tests are subsequent implementation steps.
 
 - Liveness: `GET /healthz`
 
