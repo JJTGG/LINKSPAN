@@ -17,6 +17,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Validate Docker Compose configuration
+        run: make compose-check
+
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
