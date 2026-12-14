@@ -19,9 +19,22 @@ func TestWorkspaceOwnerMustBeMember(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open() error = %v", err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 
-	var ownerID, memberID string
+	var ownerID, memberID, workspaceID string
+	t.Cleanup(func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cleanupCancel()
+		if workspaceID != "" {
+			_, _ = pool.Exec(cleanupCtx, "DELETE FROM linkspan.workspaces WHERE id = $1", workspaceID)
+		}
+		if memberID != "" {
+			_, _ = pool.Exec(cleanupCtx, "DELETE FROM linkspan.principals WHERE id = $1", memberID)
+		}
+		if ownerID != "" {
+			_, _ = pool.Exec(cleanupCtx, "DELETE FROM linkspan.principals WHERE id = $1", ownerID)
+		}
+	})
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO linkspan.principals (id, principal_type, display_name)
 		VALUES (gen_random_uuid(), 'human', 'tenancy-test-owner')
@@ -37,11 +50,6 @@ func TestWorkspaceOwnerMustBeMember(t *testing.T) {
 		t.Fatalf("create member principal: %v", err)
 	}
 
-	var workspaceID string
-	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), "DELETE FROM linkspan.workspaces WHERE id = $1", workspaceID)
-		_, _ = pool.Exec(context.Background(), "DELETE FROM linkspan.principals WHERE id IN ($1, $2)", ownerID, memberID)
-	})
 
 	// The deferred owner-membership constraint permits creation in one transaction,
 	// but rejects a workspace that commits without its owner membership.
