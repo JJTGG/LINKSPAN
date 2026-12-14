@@ -150,5 +150,8 @@ func TestRepositoryWorkspaceLifecycle(t *testing.T) {
 	if _, err := repository.SetWorkspaceStatus(ctx, "00000000-0000-0000-0000-000000000000", WorkspaceActive); !errors.Is(err, ErrWorkspaceNotFound) {
 		t.Fatalf("missing workspace error = %v, want %v", err, ErrWorkspaceNotFound)
 	}
+	if _, err := repository.AddMember(ctx, workspace.ID, owner.ID, owner.ID); !errors.Is(err, ErrWorkspaceInactive) {
+		t.Fatalf("add member to archived workspace error = %v, want %v", err, ErrWorkspaceInactive)
+	}
 
 }

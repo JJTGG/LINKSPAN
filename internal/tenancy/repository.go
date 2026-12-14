@@ -152,6 +152,15 @@ func (r *Repository) CreateWorkspace(ctx context.Context, params CreateWorkspace
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	if err := requireActivePrincipal(ctx, tx, params.OwnerPrincipalID); err != nil {
+		return Workspace{}, fmt.Errorf("validate workspace owner: %w", err)
+	}
+	if params.CreatedByPrincipalID != params.OwnerPrincipalID {
+		if err := requireActivePrincipal(ctx, tx, params.CreatedByPrincipalID); err != nil {
+			return Workspace{}, fmt.Errorf("validate workspace creator: %w", err)
+		}
+	}
+
 	var workspace Workspace
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO linkspan.workspaces (
