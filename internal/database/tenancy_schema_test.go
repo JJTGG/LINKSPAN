@@ -50,7 +50,6 @@ func TestWorkspaceOwnerMustBeMember(t *testing.T) {
 		t.Fatalf("create member principal: %v", err)
 	}
 
-
 	// The deferred owner-membership constraint permits creation in one transaction,
 	// but rejects a workspace that commits without its owner membership.
 	incompleteTx, err := pool.Begin(ctx)
