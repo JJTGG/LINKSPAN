@@ -8,6 +8,31 @@ LINKSPAN connects external platforms and services, exposes provider capabilities
 
 LINKSPAN is in its initial implementation-bootstrap phase. Product direction and the provisional architecture are documented in the private TGG HUB GitBook space. Open implementation decisions must not be silently treated as approved.
 
+## Implementation and evidence
+
+The current repository is a Go/PostgreSQL foundation, not yet a general-purpose integration service.
+
+| Implemented foundation | Current boundary |
+| --- | --- |
+| API process, liveness and readiness | No general connector execution API claimed |
+| Principal, workspace and membership persistence | No complete account or workspace management surface claimed |
+| Scoped capability grants and revocation history | Calling-service grant administration policy remains required |
+| Versioned schema migrations and integration tests | No production migration or deployment certification |
+
+[CI run for main at 45baec8](https://github.com/JJTGG/LINKSPAN/actions/runs/49303197830) passed Compose validation, formatting, vet, SQL migration validation/application and Go tests in a disposable PostgreSQL environment.
+
+```mermaid
+flowchart LR
+    A[API process] --> H[Health and readiness]
+    A --> P[PostgreSQL pool]
+    P --> D[(LINKSPAN schema)]
+    T[Tenancy repository] --> D
+    G[Authorization repository] --> D
+    M[Goose migrations] --> D
+```
+
+The diagram shows the current foundation and persistence boundaries. Provider connectors, workflow orchestration, MCP, SDKs and dashboard are architectural direction, not available services.
+
 ## Architectural direction
 
 - Capability-first and protocol-independent integration model.
@@ -24,6 +49,7 @@ LINKSPAN is in its initial implementation-bootstrap phase. Product direction and
 - `internal/config`: process configuration.
 - `internal/database`: PostgreSQL connection pool.
 - `internal/httpserver`: HTTP transport, liveness, and readiness endpoints.
+- `internal/authorization`: scoped capability-grant persistence and authorization checks.
 - `internal/tenancy`: principal, workspace, membership, and lifecycle persistence operations.
 - `migrations/postgres`: versioned PostgreSQL schema migrations managed by Goose.
 
